@@ -160,7 +160,7 @@
 
             <!-- Interactive Form with Submission State Handling -->
             <div id="waitlist-container">
-              <form id="waitlist-form" onsubmit="handleWaitlistSubmit(event)" class="space-y-4">
+              <form id="waitlist-form" method="post" action="https://287f68dc.sibforms.com/serve/MUIFAIExDSzDSE5GGBdDNMNdMH9xKlTO2O-WN7xZpfaw0tgBFA9Dz-qs78_gcLcumvyCK8sj0XzUpcPwsECqpMTOpsqkoCirCqHd2DAjp0PFUFwWeuzBKzLsdD5hWeT2jfnawHcF_jVEBfUmsdyib4OY5zorkrnh-aP3AEZy5qm21yn9FloMHi8ow5VZ8Q_i0ee0_uY4cWOZMi7oBA==" class="space-y-4">
                 <div class="flex flex-col sm:flex-row gap-3">
                   <div class="relative flex-grow">
                     <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-industrial-grey-light">
@@ -170,7 +170,7 @@
                     </div>
                     <input
                       type="email"
-                      id="email-input" aria-label="Email address" autocomplete="email"
+                      id="email-input" name="EMAIL" aria-label="Email address" autocomplete="email"
                       required
                       placeholder="Enter your email address"
                       class="w-full pl-10 pr-4 py-3.5 rounded-xl bg-graphite border border-industrial-grey focus:border-mineral-lime focus:ring-2 focus:ring-mineral-lime/20 text-warm-white placeholder-warm-white/40 text-sm font-sans transition-all outline-none"
@@ -195,19 +195,22 @@
                     <svg class="w-3.5 h-3.5 text-mineral-lime shrink-0" fill="currentColor" viewBox="0 0 20 20">
                       <path fill-rule="evenodd" d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5c.11.65.166 1.32.166 2.001 0 5.225-3.34 9.67-8 11.317C5.34 16.67 2 12.225 2 7c0-.682.057-1.35.166-2.001zm11.541 3.708a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
                     </svg>
-                    Preview only. Your email won’t be saved.
+                    No spam. Unsubscribe at any time.
                   </p>
                 </div>
+                <input type="text" name="email_address_check" hidden tabindex="-1" autocomplete="off">
+                <input type="hidden" name="locale" value="es">
+                <p id="waitlist-error" role="alert" class="text-sm" hidden></p>
               </form>
 
               <!-- SUCCESS STATE (Shown after submission) -->
-              <div role="status" id="waitlist-success" class="hidden py-4 px-5 rounded-xl bg-mineral-lime/10 border border-mineral-lime/40 text-left space-y-2">
+              <div role="status" tabindex="-1" id="waitlist-success" class="hidden py-4 px-5 rounded-xl bg-mineral-lime/10 border border-mineral-lime/40 text-left space-y-2">
                 <div class="flex items-center gap-2.5 text-mineral-lime">
                   <div class="w-6 h-6 rounded-full bg-mineral-lime text-graphite flex items-center justify-center font-bold text-xs">✓</div>
-                  <h3 class="font-headline font-bold text-lg text-mineral-lime tracking-wide">FORM PREVIEW</h3>
+                  <h3 class="font-headline font-bold text-lg text-mineral-lime tracking-wide">CHECK YOUR INBOX</h3>
                 </div>
                 <p class="text-sm text-warm-white/90 pl-8 font-sans">
-                  Your email passed validation. Sign-ups aren’t open yet.
+                  Look for an email from SPROO and follow the confirmation link to join the waitlist.
                 </p>
 
               </div>
@@ -470,19 +473,54 @@
     </div>
   </footer>
 
-  <!-- Script for Handling Form Submission State -->
   <script>
-    function handleWaitlistSubmit(event) {
+    const form = document.getElementById('waitlist-form');
+    const submitButton = form.querySelector('button[type="submit"]');
+    const buttonLabel = submitButton.querySelector('span');
+    const errorMessage = document.getElementById('waitlist-error');
+    const successMessage = document.getElementById('waitlist-success');
+
+    form.addEventListener('submit', async (event) => {
       event.preventDefault();
-      const emailInput = document.getElementById('email-input');
-      if (!emailInput.value || !emailInput.checkValidity()) return;
+      if (submitButton.disabled || form.hidden) return;
 
-      const form = document.getElementById('waitlist-form');
-      const success = document.getElementById('waitlist-success');
-      form.classList.add('hidden');
-      success.classList.remove('hidden');
-    }
+      const data = new FormData(form);
+      errorMessage.hidden = true;
+      submitButton.disabled = true;
+      buttonLabel.textContent = 'SENDING…';
+      form.setAttribute('aria-busy', 'true');
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 15000);
+
+      try {
+        const endpoint = new URL(form.action);
+        endpoint.searchParams.set('isAjax', '1');
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          body: data,
+          signal: controller.signal
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+          errorMessage.textContent = 'We couldn’t complete your request. Check your email address and try again.';
+          errorMessage.hidden = false;
+          return;
+        }
+
+        form.reset();
+        form.hidden = true;
+        successMessage.classList.remove('hidden');
+        successMessage.focus();
+      } catch {
+        errorMessage.textContent = 'We couldn’t confirm your request. Check your inbox before trying again.';
+        errorMessage.hidden = false;
+      } finally {
+        clearTimeout(timeout);
+        form.removeAttribute('aria-busy');
+        submitButton.disabled = false;
+        buttonLabel.textContent = 'JOIN THE WAITLIST';
+      }
+    });
   </script>
-
 </body>
 </html>
